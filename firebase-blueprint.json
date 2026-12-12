@@ -1,0 +1,310 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile and society flat assignment for an authenticated resident or admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "authMethod": { "type": "string", "enum": ["google", "phone"] },
+        "societyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tower": { "type": "string", "enum": ["Tower A", "Tower B", "Tower C", "Tower D"] },
+        "flatNumber": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "anonymousAlias": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "phone", "authMethod", "societyId", "tower", "flatNumber", "anonymousAlias", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authoritative society administrator grant record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "AdminRequest": {
+      "title": "AdminRequest",
+      "description": "Resident request for society administrator access.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "flatNumber": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "reason": { "type": "string", "minLength": 4, "maxLength": 240 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "flatNumber", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "DailySupply": {
+      "title": "DailySupply",
+      "description": "Recurring daily supply subscription for milk, newspapers, or groceries tied to a flat.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "societyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tower": { "type": "string", "enum": ["Tower A", "Tower B", "Tower C", "Tower D"] },
+        "flatNumber": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "category": { "type": "string", "enum": ["milk", "newspaper", "groceries"] },
+        "itemName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "vendorName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "quantity": { "type": "number" },
+        "unitPrice": { "type": "number" },
+        "schedule": { "type": "string", "enum": ["daily", "alternate", "weekdays", "weekends"] },
+        "status": { "type": "string", "enum": ["active", "paused", "delivered"] },
+        "lastDeliveredDate": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "societyId", "tower", "flatNumber", "category", "itemName", "vendorName", "quantity", "unitPrice", "schedule", "status", "lastDeliveredDate", "createdAt", "updatedAt"]
+    },
+    "FlatBill": {
+      "title": "FlatBill",
+      "description": "Monthly maintenance due or utility/supply bill for a residential flat.",
+      "type": "object",
+      "properties": {
+        "residentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "societyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tower": { "type": "string", "enum": ["Tower A", "Tower B", "Tower C", "Tower D"] },
+        "flatNumber": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["maintenance", "water", "electricity", "supply_dues", "clubhouse"] },
+        "billingMonth": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "amount": { "type": "number" },
+        "dueDate": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "status": { "type": "string", "enum": ["pending", "paid", "overdue"] },
+        "paidAt": { "type": "string", "maxLength": 40 },
+        "paymentMethod": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["residentUid", "societyId", "tower", "flatNumber", "title", "category", "billingMonth", "amount", "dueDate", "status", "paidAt", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "FlatListing": {
+      "title": "FlatListing",
+      "description": "Verified society flat buy, sell, or rent listing.",
+      "type": "object",
+      "properties": {
+        "sellerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "societyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tower": { "type": "string", "enum": ["Tower A", "Tower B", "Tower C", "Tower D"] },
+        "flatNumber": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "listingType": { "type": "string", "enum": ["sell", "rent", "buy_request"] },
+        "title": { "type": "string", "minLength": 4, "maxLength": 100 },
+        "bhk": { "type": "string", "enum": ["1BHK", "2BHK", "3BHK", "4BHK", "Penthouse"] },
+        "areaSqFt": { "type": "number" },
+        "priceInr": { "type": "number" },
+        "floor": { "type": "number" },
+        "facing": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "imageKey": { "type": "string", "enum": ["flat_3bhk", "flat_2bhk", "community"] },
+        "status": { "type": "string", "enum": ["available", "under_offer", "closed"] },
+        "inquiryCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerUid", "societyId", "tower", "flatNumber", "listingType", "title", "bhk", "areaSqFt", "priceInr", "floor", "facing", "description", "imageKey", "status", "inquiryCount", "createdAt", "updatedAt"]
+    },
+    "ListingInquiry": {
+      "title": "ListingInquiry",
+      "description": "Buyer or tenant inquiry on a flat listing.",
+      "type": "object",
+      "properties": {
+        "buyerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerFlat": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "message": { "type": "string", "minLength": 4, "maxLength": 400 },
+        "offeredPrice": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buyerUid", "buyerFlat", "message", "offeredPrice", "createdAt"]
+    },
+    "GuardStation": {
+      "title": "GuardStation",
+      "description": "On-duty security guard post for direct SOS routing and fallback.",
+      "type": "object",
+      "properties": {
+        "societyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "post": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "primaryTower": { "type": "string", "enum": ["All Towers", "Tower A", "Tower B", "Tower C", "Tower D"] },
+        "status": { "type": "string", "enum": ["online", "busy", "offline"] },
+        "responseTimeSec": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["societyId", "name", "post", "primaryTower", "status", "responseTimeSec", "updatedAt"]
+    },
+    "SosAlert": {
+      "title": "SosAlert",
+      "description": "One-tap emergency alert routed directly to nearest on-duty guard with fallback escalation.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "societyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tower": { "type": "string", "enum": ["Tower A", "Tower B", "Tower C", "Tower D"] },
+        "flatNumber": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "alertType": { "type": "string", "enum": ["medical", "security", "fire", "lift_stuck", "suspicious_activity"] },
+        "note": { "type": "string", "maxLength": 280 },
+        "nearestGuardId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nearestGuardName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "backupGuardId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "backupGuardName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "escalatedToBackup": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "acknowledged", "dispatched", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "societyId", "tower", "flatNumber", "alertType", "note", "nearestGuardId", "nearestGuardName", "backupGuardId", "backupGuardName", "escalatedToBackup", "status", "createdAt", "updatedAt"]
+    },
+    "SocietyNotice": {
+      "title": "SocietyNotice",
+      "description": "Tower-wise or society-wide digital notice published by society admins.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "societyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetTower": { "type": "string", "enum": ["All Towers", "Tower A", "Tower B", "Tower C", "Tower D"] },
+        "priority": { "type": "string", "enum": ["normal", "important", "urgent"] },
+        "category": { "type": "string", "enum": ["maintenance", "water_supply", "security", "event", "general"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "societyId", "targetTower", "priority", "category", "title", "body", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Privacy-first anonymous resident chat message without exposing real names or phone numbers.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "societyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tower": { "type": "string", "enum": ["Tower A", "Tower B", "Tower C", "Tower D"] },
+        "anonymousAlias": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "channel": { "type": "string", "enum": ["general", "tower", "vendors", "safety"] },
+        "body": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "societyId", "tower", "anonymousAlias", "channel", "body", "createdAt"]
+    },
+    "BulkService": {
+      "title": "BulkService",
+      "description": "Aggregated society bulk vendor service offering discounted group rates.",
+      "type": "object",
+      "properties": {
+        "societyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vendorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "serviceTitle": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["ac_service", "car_wash", "pest_control", "appliance_repair"] },
+        "regularPrice": { "type": "number" },
+        "bulkPrice": { "type": "number" },
+        "targetFlats": { "type": "number" },
+        "joinedCount": { "type": "number" },
+        "scheduledDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["open", "confirmed", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["societyId", "vendorName", "serviceTitle", "category", "regularPrice", "bulkPrice", "targetFlats", "joinedCount", "scheduledDate", "status", "createdAt", "updatedAt"]
+    },
+    "BulkServiceBooking": {
+      "title": "BulkServiceBooking",
+      "description": "Individual flat booking inside an aggregated bulk service.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tower": { "type": "string", "enum": ["Tower A", "Tower B", "Tower C", "Tower D"] },
+        "flatNumber": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "slotTime": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "tower", "flatNumber", "slotTime", "createdAt"]
+    },
+    "LostFoundItem": {
+      "title": "LostFoundItem",
+      "description": "Society lost and found report.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "societyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["lost", "found"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 4, "maxLength": 360 },
+        "anonymousContact": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["open", "claimed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "societyId", "kind", "title", "location", "description", "anonymousContact", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private resident/admin profile containing PII and flat assignment."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authoritative society administrator registry."
+    },
+    "/adminRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/AdminRequest" },
+      "description": "Requests submitted by residents to obtain society admin privileges."
+    },
+    "/dailySupplies/{supplyId}": {
+      "schema": { "$ref": "#/entities/DailySupply" },
+      "description": "Daily milk, newspaper, and grocery delivery subscriptions per flat."
+    },
+    "/bills/{billId}": {
+      "schema": { "$ref": "#/entities/FlatBill" },
+      "description": "Flat maintenance dues and utility/supply invoices."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/FlatListing" },
+      "description": "Society flat buy, sell, and rent listings."
+    },
+    "/listings/{listingId}/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/ListingInquiry" },
+      "description": "Buyer or tenant inquiries on a specific flat listing."
+    },
+    "/guards/{guardId}": {
+      "schema": { "$ref": "#/entities/GuardStation" },
+      "description": "Live on-duty society security guard stations for nearest-guard SOS routing."
+    },
+    "/sosAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SosAlert" },
+      "description": "One-tap emergency SOS alerts routed to nearest guard with backup fallback."
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/SocietyNotice" },
+      "description": "Tower-wise digital notices published by society admins."
+    },
+    "/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Privacy-first anonymous resident chat messages."
+    },
+    "/bulkServices/{serviceId}": {
+      "schema": { "$ref": "#/entities/BulkService" },
+      "description": "Aggregated bulk vendor services (AC wash, car wash, pest control)."
+    },
+    "/bulkServices/{serviceId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/BulkServiceBooking" },
+      "description": "Flat bookings participating in a bulk vendor service."
+    },
+    "/lostFound/{itemId}": {
+      "schema": { "$ref": "#/entities/LostFoundItem" },
+      "description": "Society lost and found items."
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "RESINET",
+  "description": "Privacy-first residential society management platform tracking daily milk, newspaper, and grocery deliveries, flat billing and maintenance dues, verified flat buy/sell, nearest-guard SOS alerts, and tower coordination.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

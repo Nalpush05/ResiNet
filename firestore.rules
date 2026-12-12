@@ -1,0 +1,668 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Primitive Global Helpers
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true) ||
+        (request.auth.token.phone_number is string && request.auth.token.phone_number.size() >= 6)
+      );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'pnailwal2007@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidSociety(societyId) {
+      return societyId is string && societyId == 'oakwood-resinet';
+    }
+
+    function isTower(tower) {
+      return tower is string && tower in ['Tower A', 'Tower B', 'Tower C', 'Tower D'];
+    }
+
+    function isTargetTower(tower) {
+      return tower is string && tower in ['All Towers', 'Tower A', 'Tower B', 'Tower C', 'Tower D'];
+    }
+
+    // =========================================================================
+    // Validation Blueprints
+    // =========================================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'phone', 'authMethod',
+        'societyId', 'tower', 'flatNumber', 'anonymousAlias', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'phone', 'authMethod',
+        'societyId', 'tower', 'flatNumber', 'anonymousAlias', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.email is string && data.email.size() <= 160
+      && data.phone is string && data.phone.size() <= 24
+      && data.authMethod in ['google', 'phone']
+      && isValidSociety(data.societyId)
+      && isTower(data.tower)
+      && data.flatNumber is string && data.flatNumber.size() >= 2 && data.flatNumber.size() <= 16
+      && data.anonymousAlias is string && data.anonymousAlias.size() >= 3 && data.anonymousAlias.size() <= 40
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() <= 160
+      && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128
+      && data.createdAt is timestamp;
+    }
+
+    function isValidAdminRequest(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'flatNumber', 'reason', 'status', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['uid', 'displayName', 'flatNumber', 'reason', 'status', 'createdAt', 'updatedAt'])
+      && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.flatNumber is string && data.flatNumber.size() >= 2 && data.flatNumber.size() <= 16
+      && data.reason is string && data.reason.size() >= 4 && data.reason.size() <= 240
+      && data.status in ['pending', 'approved', 'rejected']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDailySupply(data) {
+      return data.keys().hasAll([
+        'ownerId', 'societyId', 'tower', 'flatNumber', 'category',
+        'itemName', 'vendorName', 'quantity', 'unitPrice', 'schedule',
+        'status', 'lastDeliveredDate', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'societyId', 'tower', 'flatNumber', 'category',
+        'itemName', 'vendorName', 'quantity', 'unitPrice', 'schedule',
+        'status', 'lastDeliveredDate', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && isValidSociety(data.societyId)
+      && isTower(data.tower)
+      && data.flatNumber is string && data.flatNumber.size() >= 2 && data.flatNumber.size() <= 16
+      && data.category in ['milk', 'newspaper', 'groceries']
+      && data.itemName is string && data.itemName.size() >= 2 && data.itemName.size() <= 80
+      && data.vendorName is string && data.vendorName.size() >= 2 && data.vendorName.size() <= 60
+      && data.quantity is number && data.quantity >= 1 && data.quantity <= 20
+      && data.unitPrice is number && data.unitPrice >= 1 && data.unitPrice <= 10000
+      && data.schedule in ['daily', 'alternate', 'weekdays', 'weekends']
+      && data.status in ['active', 'paused', 'delivered']
+      && data.lastDeliveredDate is string && data.lastDeliveredDate.size() <= 24
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidFlatBill(data) {
+      return data.keys().hasAll([
+        'residentUid', 'societyId', 'tower', 'flatNumber', 'title',
+        'category', 'billingMonth', 'amount', 'dueDate', 'status',
+        'paidAt', 'paymentMethod', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'residentUid', 'societyId', 'tower', 'flatNumber', 'title',
+        'category', 'billingMonth', 'amount', 'dueDate', 'status',
+        'paidAt', 'paymentMethod', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.residentUid)
+      && isValidSociety(data.societyId)
+      && isTower(data.tower)
+      && data.flatNumber is string && data.flatNumber.size() >= 2 && data.flatNumber.size() <= 16
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 100
+      && data.category in ['maintenance', 'water', 'electricity', 'supply_dues', 'clubhouse']
+      && data.billingMonth is string && data.billingMonth.size() >= 4 && data.billingMonth.size() <= 20
+      && data.amount is number && data.amount >= 1 && data.amount <= 500000
+      && data.dueDate is string && data.dueDate.size() >= 4 && data.dueDate.size() <= 24
+      && data.status in ['pending', 'paid', 'overdue']
+      && data.paidAt is string && data.paidAt.size() <= 40
+      && data.paymentMethod is string && data.paymentMethod.size() <= 32
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidFlatListing(data) {
+      return data.keys().hasAll([
+        'sellerUid', 'societyId', 'tower', 'flatNumber', 'listingType',
+        'title', 'bhk', 'areaSqFt', 'priceInr', 'floor', 'facing',
+        'description', 'imageKey', 'status', 'inquiryCount', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'sellerUid', 'societyId', 'tower', 'flatNumber', 'listingType',
+        'title', 'bhk', 'areaSqFt', 'priceInr', 'floor', 'facing',
+        'description', 'imageKey', 'status', 'inquiryCount', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.sellerUid)
+      && isValidSociety(data.societyId)
+      && isTower(data.tower)
+      && data.flatNumber is string && data.flatNumber.size() >= 2 && data.flatNumber.size() <= 16
+      && data.listingType in ['sell', 'rent', 'buy_request']
+      && data.title is string && data.title.size() >= 4 && data.title.size() <= 100
+      && data.bhk in ['1BHK', '2BHK', '3BHK', '4BHK', 'Penthouse']
+      && data.areaSqFt is number && data.areaSqFt >= 200 && data.areaSqFt <= 15000
+      && data.priceInr is number && data.priceInr >= 5000 && data.priceInr <= 500000000
+      && data.floor is number && data.floor >= 0 && data.floor <= 99
+      && data.facing is string && data.facing.size() >= 2 && data.facing.size() <= 30
+      && data.description is string && data.description.size() >= 10 && data.description.size() <= 600
+      && data.imageKey in ['flat_3bhk', 'flat_2bhk', 'community']
+      && data.status in ['available', 'under_offer', 'closed']
+      && data.inquiryCount is number && data.inquiryCount >= 0 && data.inquiryCount <= 10000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidListingInquiry(data) {
+      return data.keys().hasAll(['buyerUid', 'buyerFlat', 'message', 'offeredPrice', 'createdAt'])
+      && data.keys().hasOnly(['buyerUid', 'buyerFlat', 'message', 'offeredPrice', 'createdAt'])
+      && isValidId(data.buyerUid)
+      && data.buyerFlat is string && data.buyerFlat.size() >= 2 && data.buyerFlat.size() <= 24
+      && data.message is string && data.message.size() >= 4 && data.message.size() <= 400
+      && data.offeredPrice is number && data.offeredPrice >= 0 && data.offeredPrice <= 500000000
+      && data.createdAt is timestamp;
+    }
+
+    function isValidGuardStation(data) {
+      return data.keys().hasAll(['societyId', 'name', 'post', 'primaryTower', 'status', 'responseTimeSec', 'updatedAt'])
+      && data.keys().hasOnly(['societyId', 'name', 'post', 'primaryTower', 'status', 'responseTimeSec', 'updatedAt'])
+      && isValidSociety(data.societyId)
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+      && data.post is string && data.post.size() >= 2 && data.post.size() <= 60
+      && isTargetTower(data.primaryTower)
+      && data.status in ['online', 'busy', 'offline']
+      && data.responseTimeSec is number && data.responseTimeSec >= 5 && data.responseTimeSec <= 3600
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSosAlert(data) {
+      return data.keys().hasAll([
+        'reporterUid', 'societyId', 'tower', 'flatNumber', 'alertType', 'note',
+        'nearestGuardId', 'nearestGuardName', 'backupGuardId', 'backupGuardName',
+        'escalatedToBackup', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'reporterUid', 'societyId', 'tower', 'flatNumber', 'alertType', 'note',
+        'nearestGuardId', 'nearestGuardName', 'backupGuardId', 'backupGuardName',
+        'escalatedToBackup', 'status', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.reporterUid)
+      && isValidSociety(data.societyId)
+      && isTower(data.tower)
+      && data.flatNumber is string && data.flatNumber.size() >= 2 && data.flatNumber.size() <= 16
+      && data.alertType in ['medical', 'security', 'fire', 'lift_stuck', 'suspicious_activity']
+      && data.note is string && data.note.size() <= 280
+      && isValidId(data.nearestGuardId)
+      && data.nearestGuardName is string && data.nearestGuardName.size() >= 2 && data.nearestGuardName.size() <= 60
+      && isValidId(data.backupGuardId)
+      && data.backupGuardName is string && data.backupGuardName.size() >= 2 && data.backupGuardName.size() <= 60
+      && data.escalatedToBackup is bool
+      && data.status in ['active', 'acknowledged', 'dispatched', 'resolved']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSocietyNotice(data) {
+      return data.keys().hasAll([
+        'authorUid', 'societyId', 'targetTower', 'priority', 'category',
+        'title', 'body', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'authorUid', 'societyId', 'targetTower', 'priority', 'category',
+        'title', 'body', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.authorUid)
+      && isValidSociety(data.societyId)
+      && isTargetTower(data.targetTower)
+      && data.priority in ['normal', 'important', 'urgent']
+      && data.category in ['maintenance', 'water_supply', 'security', 'event', 'general']
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+      && data.body is string && data.body.size() >= 5 && data.body.size() <= 800
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+        'senderUid', 'societyId', 'tower', 'anonymousAlias', 'channel', 'body', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'senderUid', 'societyId', 'tower', 'anonymousAlias', 'channel', 'body', 'createdAt'
+      ])
+      && isValidId(data.senderUid)
+      && isValidSociety(data.societyId)
+      && isTower(data.tower)
+      && data.anonymousAlias is string && data.anonymousAlias.size() >= 3 && data.anonymousAlias.size() <= 40
+      && data.channel in ['general', 'tower', 'vendors', 'safety']
+      && data.body is string && data.body.size() >= 1 && data.body.size() <= 500
+      && data.createdAt is timestamp;
+    }
+
+    function isValidBulkService(data) {
+      return data.keys().hasAll([
+        'societyId', 'vendorName', 'serviceTitle', 'category', 'regularPrice',
+        'bulkPrice', 'targetFlats', 'joinedCount', 'scheduledDate', 'status',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'societyId', 'vendorName', 'serviceTitle', 'category', 'regularPrice',
+        'bulkPrice', 'targetFlats', 'joinedCount', 'scheduledDate', 'status',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidSociety(data.societyId)
+      && data.vendorName is string && data.vendorName.size() >= 2 && data.vendorName.size() <= 80
+      && data.serviceTitle is string && data.serviceTitle.size() >= 3 && data.serviceTitle.size() <= 100
+      && data.category in ['ac_service', 'car_wash', 'pest_control', 'appliance_repair']
+      && data.regularPrice is number && data.regularPrice >= 1 && data.regularPrice <= 100000
+      && data.bulkPrice is number && data.bulkPrice >= 1 && data.bulkPrice <= 100000
+      && data.targetFlats is number && data.targetFlats >= 1 && data.targetFlats <= 500
+      && data.joinedCount is number && data.joinedCount >= 0 && data.joinedCount <= 500
+      && data.scheduledDate is string && data.scheduledDate.size() >= 4 && data.scheduledDate.size() <= 32
+      && data.status in ['open', 'confirmed', 'completed']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidBulkBooking(data) {
+      return data.keys().hasAll(['uid', 'tower', 'flatNumber', 'slotTime', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'tower', 'flatNumber', 'slotTime', 'createdAt'])
+      && isValidId(data.uid)
+      && isTower(data.tower)
+      && data.flatNumber is string && data.flatNumber.size() >= 2 && data.flatNumber.size() <= 16
+      && data.slotTime is string && data.slotTime.size() >= 2 && data.slotTime.size() <= 32
+      && data.createdAt is timestamp;
+    }
+
+    function isValidLostFoundItem(data) {
+      return data.keys().hasAll([
+        'reporterUid', 'societyId', 'kind', 'title', 'location',
+        'description', 'anonymousContact', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'reporterUid', 'societyId', 'kind', 'title', 'location',
+        'description', 'anonymousContact', 'status', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.reporterUid)
+      && isValidSociety(data.societyId)
+      && data.kind in ['lost', 'found']
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 80
+      && data.location is string && data.location.size() >= 2 && data.location.size() <= 80
+      && data.description is string && data.description.size() >= 4 && data.description.size() <= 360
+      && data.anonymousContact is string && data.anonymousContact.size() >= 3 && data.anonymousContact.size() <= 60
+      && data.status in ['open', 'claimed']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && request.auth.uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && (request.auth.uid == userId || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'phone', 'tower', 'flatNumber', 'anonymousAlias', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdminRecord(incoming())
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdminRecord(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    match /adminRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (request.auth.uid == requestId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidAdminRequest(incoming())
+        && request.auth.uid == requestId
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && isValidAdminRequest(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(requestId) && (isAdmin() || (isSignedIn() && request.auth.uid == requestId));
+    }
+
+    match /dailySupplies/{supplyId} {
+      allow get: if isValidId(supplyId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(supplyId)
+        && isVerifiedUser()
+        && isValidDailySupply(incoming())
+        && (incoming().ownerId == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(supplyId)
+        && isVerifiedUser()
+        && isValidDailySupply(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().status in ['active', 'paused'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'schedule', 'status', 'itemName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(supplyId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /bills/{billId} {
+      allow get: if isValidId(billId) && isSignedIn() && (existing().residentUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().residentUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(billId)
+        && isVerifiedUser()
+        && isValidFlatBill(incoming())
+        && (
+          isAdmin() ||
+          (
+            incoming().residentUid == request.auth.uid &&
+            incoming().status == 'pending' &&
+            incoming().paidAt == '' &&
+            incoming().paymentMethod == ''
+          )
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(billId)
+        && isVerifiedUser()
+        && isValidFlatBill(incoming())
+        && incoming().residentUid == existing().residentUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().residentUid == request.auth.uid &&
+            existing().status in ['pending', 'overdue'] &&
+            incoming().status == 'paid' &&
+            incoming().amount == existing().amount &&
+            incoming().paidAt.size() >= 4 &&
+            incoming().paymentMethod in ['UPI', 'Card', 'NetBanking'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidAt', 'paymentMethod', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(billId) && isAdmin();
+    }
+
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId) && isSignedIn() && isValidSociety(existing().societyId);
+      allow list: if isSignedIn() && isValidSociety(existing().societyId);
+      allow create: if isValidId(listingId)
+        && isVerifiedUser()
+        && isValidFlatListing(incoming())
+        && incoming().sellerUid == request.auth.uid
+        && incoming().inquiryCount == 0
+        && incoming().status == 'available'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(listingId)
+        && isVerifiedUser()
+        && isValidFlatListing(incoming())
+        && incoming().sellerUid == existing().sellerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().sellerUid == request.auth.uid &&
+            existing().status != 'closed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'priceInr', 'description', 'status', 'facing', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().status != 'closed' &&
+            incoming().inquiryCount == existing().inquiryCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['inquiryCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(listingId) && isVerifiedUser() && (existing().sellerUid == request.auth.uid || isAdmin());
+
+      match /inquiries/{inquiryId} {
+        allow get: if isValidId(listingId)
+          && isValidId(inquiryId)
+          && isSignedIn()
+          && (
+            existing().buyerUid == request.auth.uid ||
+            get(/databases/$(database)/documents/listings/$(listingId)).data.sellerUid == request.auth.uid ||
+            isAdmin()
+          );
+        allow list: if isValidId(listingId)
+          && isSignedIn()
+          && (
+            existing().buyerUid == request.auth.uid ||
+            get(/databases/$(database)/documents/listings/$(listingId)).data.sellerUid == request.auth.uid ||
+            isAdmin()
+          );
+        allow create: if isValidId(listingId)
+          && isValidId(inquiryId)
+          && isVerifiedUser()
+          && isValidListingInquiry(incoming())
+          && incoming().buyerUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/listings/$(listingId))
+          && getAfter(/databases/$(database)/documents/listings/$(listingId)).data.inquiryCount
+             == get(/databases/$(database)/documents/listings/$(listingId)).data.inquiryCount + 1;
+        allow update, delete: if isValidId(listingId) && isValidId(inquiryId) && isAdmin();
+      }
+    }
+
+    match /guards/{guardId} {
+      allow get: if isValidId(guardId) && isSignedIn() && isValidSociety(existing().societyId);
+      allow list: if isSignedIn() && isValidSociety(existing().societyId);
+      allow create, update: if isValidId(guardId)
+        && isAdmin()
+        && isValidGuardStation(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(guardId) && isAdmin();
+    }
+
+    match /sosAlerts/{alertId} {
+      allow get: if isValidId(alertId) && isSignedIn() && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(alertId)
+        && isVerifiedUser()
+        && isValidSosAlert(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().escalatedToBackup == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(alertId)
+        && isVerifiedUser()
+        && isValidSosAlert(incoming())
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().reporterUid == request.auth.uid &&
+            existing().status != 'resolved' &&
+            (
+              (
+                incoming().escalatedToBackup == true &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['escalatedToBackup', 'updatedAt'])
+              ) ||
+              (
+                incoming().status == 'resolved' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(alertId) && isAdmin();
+    }
+
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId) && isSignedIn() && isValidSociety(existing().societyId);
+      allow list: if isSignedIn() && isValidSociety(existing().societyId);
+      allow create: if isValidId(noticeId)
+        && isAdmin()
+        && isValidSocietyNotice(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(noticeId)
+        && isAdmin()
+        && isValidSocietyNotice(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'targetTower', 'priority', 'category', 'title', 'body', 'updatedAt'
+        ]);
+      allow delete: if isValidId(noticeId) && isAdmin();
+    }
+
+    match /chatMessages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && isValidSociety(existing().societyId);
+      allow list: if isSignedIn() && isValidSociety(existing().societyId);
+      allow create: if isValidId(messageId)
+        && isVerifiedUser()
+        && isValidChatMessage(incoming())
+        && incoming().senderUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(messageId)
+        && isVerifiedUser()
+        && (existing().senderUid == request.auth.uid || isAdmin());
+    }
+
+    match /bulkServices/{serviceId} {
+      allow get: if isValidId(serviceId) && isSignedIn() && isValidSociety(existing().societyId);
+      allow list: if isSignedIn() && isValidSociety(existing().societyId);
+      allow create: if isValidId(serviceId)
+        && isAdmin()
+        && isValidBulkService(incoming())
+        && incoming().joinedCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId)
+        && isVerifiedUser()
+        && isValidBulkService(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status == 'open' &&
+            incoming().joinedCount == existing().joinedCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['joinedCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(serviceId) && isAdmin();
+
+      match /bookings/{bookingId} {
+        allow get: if isValidId(serviceId) && isValidId(bookingId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+        allow list: if isValidId(serviceId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+        allow create: if isValidId(serviceId)
+          && isValidId(bookingId)
+          && isVerifiedUser()
+          && isValidBulkBooking(incoming())
+          && bookingId == request.auth.uid
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/bulkServices/$(serviceId))
+          && getAfter(/databases/$(database)/documents/bulkServices/$(serviceId)).data.joinedCount
+             == get(/databases/$(database)/documents/bulkServices/$(serviceId)).data.joinedCount + 1;
+        allow update, delete: if isValidId(serviceId) && isValidId(bookingId) && isAdmin();
+      }
+    }
+
+    match /lostFound/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && isValidSociety(existing().societyId);
+      allow list: if isSignedIn() && isValidSociety(existing().societyId);
+      allow create: if isValidId(itemId)
+        && isVerifiedUser()
+        && isValidLostFoundItem(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId)
+        && isVerifiedUser()
+        && isValidLostFoundItem(incoming())
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().reporterUid == request.auth.uid &&
+            existing().status == 'open' &&
+            incoming().status == 'claimed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(itemId) && isVerifiedUser() && (existing().reporterUid == request.auth.uid || isAdmin());
+    }
+  }
+}
